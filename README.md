@@ -1,0 +1,209 @@
+# FlowDesk — prototipo
+
+> «Deja de hacer lo que odias. Vuelve a lo tuyo.»
+
+SaaS que automatiza el papeleo administrativo y financiero de pequeños negocios
+y profesionales independientes. Este repositorio es el **prototipo de la fase 1**:
+landing + onboarding + workspace + demo del motor de IA, con datos de ejemplo.
+El trasfondo completo del producto está en `CONTEXTO-FlowDesk.md` (documento aparte).
+
+## Cómo arrancarlo
+
+```bash
+npm install
+npm run dev
+```
+
+Abre [http://localhost:3000](http://localhost:3000).
+
+**Sin configurar nada más, todo funciona en modo demo/invitado**: las fases se
+generan de forma determinista sin llamar a ninguna API, y los datos viven en la
+pestaña del navegador (sin inicio de sesión).
+
+### Activar cuentas y persistencia real (Supabase)
+
+Primera vez con Supabase — pasos exactos:
+
+1. **Crea el proyecto.** Entra en [supabase.com](https://supabase.com), regístrate
+   (gratis) y pulsa **New project**. Elige nombre (p. ej. `flowdesk`), una región
+   de Europa, y guarda la contraseña de la base de datos que te pide (no la
+   necesitarás a diario, pero no la pierdas).
+2. **Crea la tabla.** En el menú lateral del proyecto: **SQL Editor** → pega el
+   contenido completo de [`supabase/schema.sql`](supabase/schema.sql) → **Run**.
+   Eso crea la tabla `user_state` y activa las políticas de privacidad (RLS:
+   cada usuario solo puede leer y escribir su propia fila; lo impone la base de
+   datos, no nuestra interfaz).
+3. **Copia las claves.** **Project Settings → API**: copia **Project URL** y la
+   clave pública (según la versión se llama **anon public** o **publishable**).
+4. **Ponlas en `.env.local`** (copia `.env.example` si aún no lo tienes):
+   `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Reinicia
+   `npm run dev`.
+5. **Opcional, para probar sin emails:** en **Authentication → Sign In / Providers
+   → Email**, desactiva **Confirm email**. Así las cuentas nuevas entran
+   directamente sin verificar el correo (reactívalo cuando haya usuarios reales).
+
+Con esto activo: la landing muestra «Entrar», el cuestionario pide sesión, y tu
+perfil, plan y progreso se guardan en Supabase — cierra el navegador, vuelve,
+inicia sesión y todo sigue donde lo dejaste.
+
+### Activar el motor de IA real (opcional)
+
+El `aiClient` reparte el trabajo en tres tipos de tarea, y cada una puede usar
+un proveedor distinto (Anthropic, Google Gemini o Groq) elegido en `.env.local`:
+
+| Tarea | Qué hace | Configuración por defecto |
+|---|---|---|
+| `reasoning` | Diseñar/rediseñar las fases | Gemini (`gemini-3.5-flash`) |
+| `documents` | Leer/extraer de documentos (próximamente) | Gemini (`gemini-3.6-flash`) |
+| `frequent` | Textos cortos, clasificar (próximamente) | Groq (`llama-3.1-8b-instant`) |
+
+**Crear la clave gratuita de Google Gemini (AI Studio):**
+
+1. Entra en [aistudio.google.com](https://aistudio.google.com) con tu cuenta de
+   Google.
+2. Pulsa **Get API key** (menú izquierdo) → **Create API key**.
+3. Copia la clave y pégala en `.env.local` como `AI_API_KEY_GEMINI`.
+
+**Crear la clave gratuita de Groq:**
+
+1. Entra en [console.groq.com](https://console.groq.com) y regístrate (gratis).
+2. Menú **API Keys** → **Create API Key** → ponle un nombre y copia la clave
+   (solo se muestra una vez).
+3. Pégala en `.env.local` como `AI_API_KEY_GROQ`.
+
+Reinicia `npm run dev` y regenera las fases: la insignia del workspace dirá
+«Generado con IA · proveedor/modelo», y el log del servidor registra cada
+llamada (`[aiClient] reasoning → gemini/… · 1200 ms`). Si un proveedor falla o
+te limita por minuto (free tier), la app reintenta brevemente y, si persiste,
+cae sola al modo demo — nunca un error feo.
+
+> ⚠️ **Los free tiers son SOLO para desarrollo con datos ficticios.** Sus
+> condiciones permiten a los proveedores usar lo que envías, y sus límites no
+> son de producción. Nunca los uses con datos reales de clientes; para eso,
+> claves de pago y revisión de condiciones.
+
+## Despliegue en Vercel (producción)
+
+La producción arranca **en modo demo/invitado con Supabase**: cuentas y datos
+reales funcionan, la IA queda en demo (sin claves de IA en Vercel — los free
+tiers son personales y un enlace público los agotaría).
+
+1. **Sube el código a GitHub.** Crea cuenta en [github.com](https://github.com)
+   si no tienes, pulsa **New repository** (nombre `flowdesk`, privado, sin
+   README — el proyecto ya trae el suyo) y ejecuta en `D:\App`:
+
+   ```bash
+   git remote add origin https://github.com/TU_USUARIO/flowdesk.git
+   ```
+
+   ```bash
+   git push -u origin main
+   ```
+
+2. **Crea el proyecto en Vercel.** En [vercel.com](https://vercel.com), entra
+   con tu cuenta de GitHub → **Add New → Project** → importa `flowdesk`.
+   Vercel detecta Next.js solo; no toques la configuración de build.
+3. **Variables de entorno** (en el formulario de importación o después en
+   *Settings → Environment Variables*): añade `NEXT_PUBLIC_SUPABASE_URL` y
+   `NEXT_PUBLIC_SUPABASE_ANON_KEY` (las mismas de tu `.env.local`). Nada más.
+4. **Deploy.** Te dará una URL pública `https://flowdesk-….vercel.app`.
+5. **Ajusta Supabase para producción:** en Supabase, *Authentication → URL
+   Configuration* → pon la URL de Vercel como **Site URL** (para que los
+   correos de confirmación redirijan bien).
+6. **Instala la PWA desde el móvil:** abre la URL pública —
+   · **Android (Chrome):** aviso «Añadir a pantalla de inicio», o menú ⋮ →
+   «Instalar app».
+   · **iPhone (Safari):** FlowDesk te muestra el aviso con los pasos
+   (Compartir → «Añadir a pantalla de inicio»).
+   Instalada, se abre en ventana propia con el icono verde de FlowDesk.
+
+**El día que quieras IA real en producción:** añade en Vercel las variables de
+IA de `.env.example` (`AI_PROVIDER_*`, `AI_MODEL_*` y las `AI_API_KEY_*` de
+los proveedores elegidos — con claves de pago, no los free tiers de
+desarrollo) y redespliega. Cada `git push` a `main` redespliega solo.
+
+## Recorrido de prueba
+
+1. **Landing** (`/`): problema → solución → cómo funciona → precios maqueta.
+2. **Onboarding** (`/onboarding`): cuestionario de 4 pasos (profesión, cobro,
+   documentos, situación).
+3. **Workspace** (`/workspace`): el motor diseña tus fases de trabajo y puedes
+   trabajar sobre ellas: marcar pasos, empezar/completar/reabrir fases y ver tu
+   avance general. El plan y el progreso sobreviven a recargas (sessionStorage);
+   «Regenerar fases» crea un plan nuevo y reinicia el progreso avisando antes.
+4. **Facturas** (`/facturas`): elige un servicio del gremio (o describe el
+   trabajo), revisa el borrador que prepara la app —importes, IVA y numeración
+   calculados en código— y apruébalo. La factura queda en tu historial y se
+   imprime o guarda como PDF desde el navegador. El envío al cliente es
+   simulado (capa 2 pendiente).
+5. **App instalable (PWA)**: en Chrome/Edge de escritorio, icono de instalar en
+   la barra de direcciones; en Android, aviso de «Añadir a pantalla de inicio»;
+   en iPhone, la app te muestra las instrucciones (Safari → Compartir → Añadir
+   a pantalla de inicio). Una vez instalada, abre en su propia ventana y carga
+   el armazón sin conexión.
+
+## Estructura
+
+```
+src/
+├─ app/
+│  ├─ page.tsx                      # Landing
+│  ├─ onboarding/page.tsx           # Cuestionario en 4 pasos
+│  ├─ workspace/page.tsx            # Panel de fases de trabajo
+│  └─ api/generate-phases/route.ts  # Endpoint que invoca al motor
+├─ components/
+│  ├─ landing/                      # Secciones de la landing
+│  ├─ onboarding/                   # Controles del cuestionario
+│  └─ workspace/                    # Tarjetas de fase
+├─ lib/
+│  ├─ progress.ts                   # Reglas del progreso (funciones puras)
+│  ├─ invoices.ts                   # Aritmética de facturas: céntimos, IVA, numeración (solo código)
+│  ├─ supabase.ts                   # Cliente de Supabase (claves desde .env)
+│  ├─ auth.ts                       # ÚNICA puerta a la autenticación
+│  ├─ ai/
+│  │  ├─ aiClient.ts                # ÚNICA puerta a la IA: 3 tareas × 3 proveedores, todo desde .env
+│  │  ├─ prompts.ts                 # Prompt del motor (perfil + conocimiento del gremio)
+│  │  ├─ engine.ts                  # Orquesta: IA si hay clave, demo si no
+│  │  └─ demoPlan.ts                # PLACEHOLDER: generador determinista sin IA
+│  ├─ knowledge/physio.ts           # PLACEHOLDER: base de conocimiento del gremio de ejemplo
+│  └─ storage.ts                    # Persistencia: Supabase con claves; sessionStorage en modo invitado
+└─ types/index.ts                   # Tipos compartidos (perfil, fases, plan)
+```
+
+## Qué es placeholder (pendiente de conectar)
+
+Busca `PLACEHOLDER` en el código. En resumen:
+
+- **Gremio**: fisioterapia como gremio de ejemplo (la sección 8 del contexto
+  sigue pendiente de definir el gremio real). **Los datos de `physio.ts` NO
+  están verificados.** El motor lleva blindaje anti-alucinación (el modelo solo
+  puede afirmar lo que está en la base de conocimiento, y marca lo demás como
+  «pendiente de verificar»), pero el blindaje solo evita inventos: la
+  fiabilidad real llega cuando esa base se sustituya por conocimiento
+  verificado del gremio definitivo.
+- **Base de conocimiento**: un archivo estático; se sustituirá por RAG real
+  sin tocar el motor (solo cambia `getGuildKnowledge`).
+- **Modo invitado**: sin claves de Supabase, los datos viven en `sessionStorage`
+  (se pierden al cerrar la pestaña). Con claves, persistencia real.
+- **Pagos**: la página de precios es maqueta; Stripe llegará después.
+- **Envío de facturas**: el botón «Enviar (simulado)» solo marca la factura;
+  el email real al cliente llegará con la capa 2.
+- **Datos fiscales del emisor**: la factura imprimible lleva un hueco marcado;
+  se recogerán en el perfil más adelante.
+- **Endpoint de IA**: `/api/generate-phases` aún no exige sesión (pendiente de
+  endurecer cuando importe el coste por uso).
+
+## Reglas de arquitectura (no romper)
+
+- Toda llamada a un modelo de IA pasa por `src/lib/ai/aiClient.ts`. Nadie más
+  importa SDKs de proveedores ni llama a sus APIs.
+- Los nombres de proveedor y modelo viven en `.env.local`
+  (`AI_PROVIDER_*` / `AI_MODEL_*`), nunca en el código.
+- Los hechos regulatorios del gremio salen de la base de conocimiento; el
+  modelo los recibe en el prompt y tiene prohibido inventarlos (lo que falte
+  se marca «pendiente de verificar»).
+- **Los importes se calculan siempre en código** (funciones puras, céntimos
+  enteros). El modelo redacta, estructura y clasifica; no suma.
+- Toda salida del modelo se valida en código antes de usarse; si no valida,
+  un reintento correctivo y después modo demo. Nunca se muestra al usuario
+  una respuesta malformada.

@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+/* ============================================================
+   FlowDesk — sistema de diseño (tokens)
+   Paleta: verde profundo (calma, salud) + ámbar como acento
+   puntual. Tono cercano y tranquilizador, nada tecnológico-frío.
+   ============================================================ */
+:root {
+  --background: #f6f7f4; /* fondo general, blanco cálido con matiz verde */
+  --surface: #ffffff;    /* tarjetas y paneles */
+  --ink: #1e2a26;        /* texto principal, casi negro verdoso */
+  --muted: #5c6b65;      /* texto secundario */
+  --brand: #15655b;      /* verde profundo: botones, enlaces, marca */
+  --brand-deep: #0e4a42; /* hover / fondos oscuros de sección */
+  --brand-soft: #e3efec; /* fondos suaves de chips y destacados */
+  --accent: #d99a2b;     /* ámbar: acentos puntuales, nunca dominante */
+  --line: #e2e6e0;       /* bordes y separadores */
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-deep: var(--brand-deep);
+  --color-brand-soft: var(--brand-soft);
+  --color-accent: var(--accent);
+  --color-line: var(--line);
+  --font-sans: var(--font-figtree);
+  --font-display: var(--font-bricolage);
+}
+
+body {
+  background: var(--background);
+  color: var(--ink);
+  font-family: var(--font-figtree), system-ui, sans-serif;
+}
+
+/* Aparición del check al marcar un paso o completar una fase */
+@keyframes check-pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-check-pop {
+  display: inline-block;
+  animation: check-pop 0.25s ease-out;
+}

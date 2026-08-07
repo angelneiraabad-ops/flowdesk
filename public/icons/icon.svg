@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Icono de FlowDesk: "F" geométrica blanca + punto ámbar sobre
+       verde de marca. Dibujado con formas (sin fuentes) para que la
+       rasterización sea idéntica en cualquier sistema. El contenido
+       queda dentro de la zona segura del formato maskable. -->
+  <rect width="512" height="512" rx="112" fill="#15655b"/>
+  <!-- Barra vertical de la F -->
+  <rect x="156" y="128" width="62" height="256" rx="26" fill="#ffffff"/>
+  <!-- Barra superior -->
+  <rect x="156" y="128" width="204" height="60" rx="26" fill="#ffffff"/>
+  <!-- Barra central -->
+  <rect x="156" y="252" width="156" height="54" rx="26" fill="#ffffff"/>
+  <!-- Punto ámbar (el "." del wordmark FlowDesk.) -->
+  <circle cx="372" cy="357" r="32" fill="#d99a2b"/>
+</svg>

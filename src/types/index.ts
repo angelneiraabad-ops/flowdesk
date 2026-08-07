@@ -1,0 +1,136 @@
+// ============================================================
+// Tipos compartidos de FlowDesk.
+// Un solo lugar para las formas de datos que cruzan capas
+// (onboarding → API → motor de IA → workspace).
+// ============================================================
+
+/** Cómo cobra el profesional (pregunta 2 del onboarding). */
+export type BillingModel = "por-sesion" | "por-proyecto" | "cuota-mensual" | "mixto";
+
+/** Con qué frecuencia factura. */
+export type BillingFrequency = "al-momento" | "semanal" | "mensual";
+
+/** Si trabaja en solitario o con equipo (pregunta 4). */
+export type TeamSituation = "solo" | "equipo";
+
+/**
+ * Perfil del usuario: las respuestas del cuestionario de onboarding
+ * (sección 4 del contexto). Determina qué gremio se activa y cómo
+ * el motor personaliza las fases de trabajo.
+ */
+export interface UserProfile {
+  /** Profesión u oficio → determina la base de conocimiento del gremio. */
+  profession: string;
+  billingModel: BillingModel;
+  billingFrequency: BillingFrequency;
+  /** Documentos que maneja: "facturas", "presupuestos", "partes", "recibos"… */
+  documents: string[];
+  /** Ante quién los presenta: "clientes", "mutuas", "aseguradoras", "empresas"… */
+  recipients: string[];
+  teamSituation: TeamSituation;
+  /** Solo relevante si teamSituation === "equipo". */
+  teamSize: number | null;
+  /** Volumen aproximado de clientes/pacientes al mes (cualitativo). */
+  monthlyVolume: "bajo" | "medio" | "alto";
+}
+
+/** Cuánto puede hacer FlowDesk en una fase sin intervención del usuario. */
+export type AutomationLevel = "automatica" | "asistida" | "manual";
+
+/** Una fase de trabajo diseñada por el motor para un usuario concreto. */
+export interface WorkPhase {
+  id: string;
+  /** Posición en el flujo de trabajo (1 = primera). */
+  order: number;
+  title: string;
+  description: string;
+  /** Tareas concretas que FlowDesk gestiona dentro de la fase. */
+  tasks: string[];
+  automationLevel: AutomationLevel;
+}
+
+/** Estado de una fase dentro del panel del usuario. */
+export type PhaseStatus = "pendiente" | "en-curso" | "completada";
+
+/** Progreso de una fase: su estado y qué pasos están hechos. */
+export interface PhaseProgress {
+  status: PhaseStatus;
+  /** Índices (base 0) de las tareas de la fase marcadas como hechas. */
+  completedTasks: number[];
+}
+
+/** Progreso de todo el plan, indexado por id de fase. */
+export type PlanProgress = Record<string, PhaseProgress>;
+
+// --- Facturas -----------------------------------------------
+// Regla permanente: los importes se guardan y calculan SIEMPRE en
+// céntimos enteros y la aritmética vive en src/lib/invoices.ts
+// (funciones puras). El modelo de IA nunca toca un número.
+
+/** Línea de una factura. */
+export interface InvoiceLine {
+  /** Descripción del servicio prestado. */
+  concept: string;
+  quantity: number;
+  unitPriceCents: number;
+  totalCents: number;
+}
+
+/** Una factura del usuario (en borrador o aprobada). */
+export interface Invoice {
+  id: string;
+  /** Numeración correlativa por año, p. ej. "FD-2026-0003". */
+  number: string;
+  /** Fecha de emisión (ISO, yyyy-mm-dd). */
+  issueDate: string;
+  clientName: string;
+  lines: InvoiceLine[];
+  subtotalCents: number;
+  /** Tipo impositivo aplicado en % (0 si exento). */
+  taxRatePercent: number;
+  taxCents: number;
+  totalCents: number;
+  /** Nota legal sobre el impuesto (viene de la base de conocimiento). */
+  taxNote: string;
+  status: "borrador" | "aprobada";
+  /** PLACEHOLDER capa 2: envío al cliente simulado, sin email real. */
+  sentSimulated?: boolean;
+  createdAt: string;
+}
+
+// --- Configuración del usuario ------------------------------
+
+/** Una tarifa definida por el usuario en «Mis tarifas». */
+export interface UserService {
+  id: string;
+  name: string;
+  priceCents: number;
+}
+
+/** Configuración propia del usuario (tarifas, impuestos). */
+export interface UserSettings {
+  services: UserService[];
+  /** Tipo de IVA elegido por el usuario; null = el de su gremio/núcleo. */
+  taxRatePercent: number | null;
+}
+
+/** Configuración vacía para usuarios que aún no tocaron nada. */
+export const EMPTY_SETTINGS: UserSettings = {
+  services: [],
+  taxRatePercent: null,
+};
+
+/** Resultado completo del motor: el plan de fases personalizado. */
+export interface PhasePlan {
+  guildId: string;
+  guildName: string;
+  /** "module" = módulo de profundidad; "universal" = núcleo universal. */
+  guildDepth?: "module" | "universal";
+  /** "ia" si lo generó el modelo; "demo" si salió del generador determinista. */
+  generatedBy: "ia" | "demo";
+  /** Qué proveedor/modelo lo generó (solo cuando generatedBy === "ia"). */
+  aiInfo?: { provider: string; model: string };
+  /** Breve explicación personalizada de por qué el plan es así. */
+  summary: string;
+  phases: WorkPhase[];
+}
