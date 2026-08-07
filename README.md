@@ -122,6 +122,22 @@ IA de `.env.example` (`AI_PROVIDER_*`, `AI_MODEL_*` y las `AI_API_KEY_*` de
 los proveedores elegidos — con claves de pago, no los free tiers de
 desarrollo) y redespliega. Cada `git push` a `main` redespliega solo.
 
+## Píxeles de remarketing (opcionales)
+
+Acumulan audiencia para anuncios desde el día uno. Sin IDs configurados no se
+carga nada (ni banner de cookies); con IDs, el banner pide consentimiento y
+los píxeles **solo cargan si el visitante acepta**.
+
+- **Píxel de Meta:** [business.facebook.com](https://business.facebook.com) →
+  **Administrador de eventos** → **Conectar orígenes de datos → Web** → crea el
+  píxel y copia su **ID numérico** → `NEXT_PUBLIC_META_PIXEL_ID`.
+- **Etiqueta de Google:** [ads.google.com](https://ads.google.com) →
+  **Herramientas → Etiqueta de Google** → copia el ID (formato `AW-…`) →
+  `NEXT_PUBLIC_GOOGLE_TAG_ID`.
+
+Ponlos en `.env.local` (pruebas) o en las variables de entorno de Vercel
+(producción) y redespliega.
+
 ## Recorrido de prueba
 
 1. **Landing** (`/`): problema → solución → cómo funciona → precios maqueta.

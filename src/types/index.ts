@@ -120,6 +120,16 @@ export const EMPTY_SETTINGS: UserSettings = {
   taxRatePercent: null,
 };
 
+/**
+ * Estado de suscripción del usuario. Hoy todo el mundo es "free";
+ * cuando exista Stripe (modo test primero), su webhook escribirá
+ * este campo en user_state y los beneficios de pago (p. ej. retirar
+ * el pie promocional) se activarán solos.
+ */
+export interface Subscription {
+  plan: "free" | "pro";
+}
+
 /** Resultado completo del motor: el plan de fases personalizado. */
 export interface PhasePlan {
   guildId: string;

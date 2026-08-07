@@ -8,9 +8,10 @@
 import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import type { Invoice } from "@/types";
+import type { Invoice, Subscription } from "@/types";
 import { loadState } from "@/lib/storage";
 import { formatCents } from "@/lib/invoices";
+import { appUrl, shouldShowPromoFooter } from "@/lib/branding";
 
 export default function PrintInvoicePage({
   params,
@@ -18,14 +19,19 @@ export default function PrintInvoicePage({
   const { id } = use(params);
   const router = useRouter();
   const [invoice, setInvoice] = useState<Invoice | null>(null);
+  const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
     void loadState()
       .then((stored) => {
         const found = stored.invoices.find((candidate) => candidate.id === id);
-        if (found) setInvoice(found);
-        else setNotFound(true);
+        if (found) {
+          setInvoice(found);
+          setSubscription(stored.subscription);
+        } else {
+          setNotFound(true);
+        }
       })
       .catch(() => setNotFound(true));
   }, [id]);
@@ -133,6 +139,22 @@ export default function PrintInvoicePage({
       <p className="mt-2 text-xs text-muted">
         Documento generado con FlowDesk (prototipo — datos de ejemplo).
       </p>
+
+      {/* Pie promocional: mecanismo de difusión (sección 5.1 del
+          contexto). Se retira solo cuando el usuario tenga un plan
+          de pago — lee el estado real de suscripción. */}
+      {shouldShowPromoFooter(subscription) && (
+        <p className="mt-10 border-t border-line pt-4 text-center text-xs text-muted">
+          Hecho con{" "}
+          <a
+            href={appUrl()}
+            className="font-semibold text-brand-deep no-underline"
+          >
+            FlowDesk<span className="text-accent">.</span>
+          </a>{" "}
+          — el papeleo, solo.
+        </p>
+      )}
 
       {/* Estilos de impresión: solo el documento, en blanco */}
       <style>{`

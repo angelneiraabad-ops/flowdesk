@@ -14,6 +14,8 @@ create table if not exists public.user_state (
   progress jsonb,
   invoices jsonb,
   settings jsonb,
+  -- La escribirá el webhook de Stripe (sesión futura); el cliente la lee.
+  subscription jsonb,
   updated_at timestamptz not null default now()
 );
 
@@ -21,6 +23,7 @@ create table if not exists public.user_state (
 -- añaden columnas sin tocar datos (inofensivo si ya existen).
 alter table public.user_state add column if not exists invoices jsonb;
 alter table public.user_state add column if not exists settings jsonb;
+alter table public.user_state add column if not exists subscription jsonb;
 
 -- ------------------------------------------------------------
 -- Row Level Security: la privacidad se impone EN la base de
