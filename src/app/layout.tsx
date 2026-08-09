@@ -18,6 +18,10 @@ const sans = Figtree({
 });
 
 export const metadata: Metadata = {
+  // URL pública (Vercel): base para enlaces absolutos en metadatos.
+  metadataBase: process.env.NEXT_PUBLIC_APP_URL
+    ? new URL(process.env.NEXT_PUBLIC_APP_URL)
+    : undefined,
   title: "FlowDesk — Deja de hacer lo que odias. Vuelve a lo tuyo.",
   description:
     "FlowDesk automatiza el papeleo de tu negocio —facturas, impagos, partes— para que dediques tu tiempo a tu especialidad.",

@@ -150,11 +150,13 @@ export const physioKnowledge: GuildKnowledge = {
     { id: "domicilio", name: "Sesión a domicilio", defaultPriceCents: 6000 },
   ],
 
-  // Reglas de facturación DE EJEMPLO (sin verificar).
+  // Reglas de facturación DE EJEMPLO (sin verificar). Son normativa
+  // ESPAÑOLA: solo aplican si el usuario opera en España.
   invoicing: {
     taxRatePercent: 0,
     taxNote:
       "Servicio sanitario exento de IVA (art. 20.Uno.3º LIVA — dato de ejemplo, pendiente de verificar).",
     numberPrefix: "FD",
+    country: "ES",
   },
 };

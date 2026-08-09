@@ -10,7 +10,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { Invoice, Subscription } from "@/types";
 import { loadState } from "@/lib/storage";
-import { formatCents } from "@/lib/invoices";
+import { invoiceCurrency, invoiceTaxName } from "@/lib/invoices";
+import { formatMoney } from "@/lib/country";
 import { appUrl, shouldShowPromoFooter } from "@/lib/branding";
 
 export default function PrintInvoicePage({
@@ -113,8 +114,12 @@ export default function PrintInvoicePage({
             <tr key={index} className="border-b border-line">
               <td className="py-3 pr-4">{line.concept}</td>
               <td className="py-3 pr-4">{line.quantity}</td>
-              <td className="py-3 pr-4">{formatCents(line.unitPriceCents)}</td>
-              <td className="py-3 text-right">{formatCents(line.totalCents)}</td>
+              <td className="py-3 pr-4">
+                {formatMoney(line.unitPriceCents, invoiceCurrency(invoice))}
+              </td>
+              <td className="py-3 text-right">
+                {formatMoney(line.totalCents, invoiceCurrency(invoice))}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -123,15 +128,17 @@ export default function PrintInvoicePage({
       <div className="mt-6 ml-auto w-64 space-y-1 text-sm">
         <div className="flex justify-between">
           <span className="text-muted">Subtotal</span>
-          <span>{formatCents(invoice.subtotalCents)}</span>
+          <span>{formatMoney(invoice.subtotalCents, invoiceCurrency(invoice))}</span>
         </div>
         <div className="flex justify-between">
-          <span className="text-muted">IVA ({invoice.taxRatePercent} %)</span>
-          <span>{formatCents(invoice.taxCents)}</span>
+          <span className="text-muted">
+            {invoiceTaxName(invoice)} ({invoice.taxRatePercent} %)
+          </span>
+          <span>{formatMoney(invoice.taxCents, invoiceCurrency(invoice))}</span>
         </div>
         <div className="flex justify-between border-t border-line pt-2 text-base font-bold">
           <span>Total</span>
-          <span>{formatCents(invoice.totalCents)}</span>
+          <span>{formatMoney(invoice.totalCents, invoiceCurrency(invoice))}</span>
         </div>
       </div>
 

@@ -42,12 +42,18 @@ export interface GuildService {
 
 /** Reglas de facturación (impuestos, numeración). */
 export interface GuildInvoicingRules {
-  /** Tipo de IVA a aplicar en % (0 = exento). */
+  /** Tipo de impuesto a aplicar en % (0 = exento). */
   taxRatePercent: number;
   /** Nota legal que debe aparecer en la factura. */
   taxNote: string;
   /** Prefijo de la numeración correlativa (p. ej. "FD"). */
   numberPrefix: string;
+  /**
+   * País cuya normativa siguen estas reglas. Si el usuario opera en
+   * otro país, mandan los valores del preset de su país (la exención
+   * española del módulo de fisioterapia no aplica en Perú).
+   */
+  country?: "PE" | "ES";
 }
 
 /** La base de conocimiento activa para un usuario. */

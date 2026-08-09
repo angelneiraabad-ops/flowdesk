@@ -19,10 +19,17 @@ import { loadState, saveInvoices, saveSettings } from "@/lib/storage";
 import { getCurrentUser, isAuthEnabled } from "@/lib/auth";
 import { getGuildKnowledge } from "@/lib/knowledge";
 import {
-  formatCents,
+  invoiceCurrency,
+  invoiceTaxName,
   nextInvoiceNumber,
   resolveInvoicingConfig,
 } from "@/lib/invoices";
+import {
+  COUNTRY_PRESETS,
+  currencySymbol,
+  formatMoney,
+  type CountryCode,
+} from "@/lib/country";
 
 export default function InvoicesPage() {
   const router = useRouter();
@@ -229,7 +236,8 @@ export default function InvoicesPage() {
                 <option value="">Otro (descríbelo abajo)</option>
                 {config?.services.map((service) => (
                   <option key={service.id} value={service.id}>
-                    {service.name} — {formatCents(service.defaultPriceCents)}
+                    {service.name} —{" "}
+                    {formatMoney(service.defaultPriceCents, config.currency)}
                   </option>
                 ))}
               </select>
@@ -271,7 +279,7 @@ export default function InvoicesPage() {
             </label>
             <label className="block">
               <span className="text-sm font-semibold text-ink">
-                Precio unitario (€)
+                Precio unitario ({currencySymbol(config?.currency ?? "PEN")})
               </span>
               <input
                 type="number"
@@ -304,15 +312,23 @@ export default function InvoicesPage() {
         {/* Configuración: las tarifas propias del usuario. Es lo que
             hace que facturar funcione en CUALQUIER profesión, tenga o
             no módulo de gremio. */}
-        {knowledge && (
+        {knowledge && config && (
           <details className="mt-6 rounded-2xl border border-line bg-surface p-6">
             <summary className="font-display cursor-pointer text-lg font-bold text-ink">
-              Mis tarifas
+              Mis tarifas y país
               {settings.services.length > 0 && ` (${settings.services.length})`}
             </summary>
             <TarifasEditor
               settings={settings}
-              defaultTaxRatePercent={knowledge.invoicing.taxRatePercent}
+              taxName={config.taxName}
+              // El tipo por defecto que aplicaría si el usuario no fija uno.
+              defaultTaxRatePercent={
+                resolveInvoicingConfig(knowledge, {
+                  ...settings,
+                  taxRatePercent: null,
+                }).invoicing.taxRatePercent
+              }
+              currency={config.currency}
               hasModuleCatalog={knowledge.services.length > 0}
               onChange={updateSettings}
             />
@@ -391,7 +407,7 @@ export default function InvoicesPage() {
                       </span>
                     )}
                     <span className="font-display font-bold text-ink">
-                      {formatCents(invoice.totalCents)}
+                      {formatMoney(invoice.totalCents, invoiceCurrency(invoice))}
                     </span>
                     <Link
                       href={`/facturas/${invoice.id}/imprimir`}
@@ -420,15 +436,19 @@ export default function InvoicesPage() {
   );
 }
 
-/** Editor de tarifas y tipo de IVA del usuario (se guardan solas). */
+/** Editor de país, tarifas e impuesto del usuario (se guardan solos). */
 function TarifasEditor({
   settings,
+  taxName,
   defaultTaxRatePercent,
+  currency,
   hasModuleCatalog,
   onChange,
 }: {
   settings: UserSettings;
+  taxName: string;
   defaultTaxRatePercent: number;
+  currency: "PEN" | "EUR";
   hasModuleCatalog: boolean;
   onChange: (next: UserSettings) => void;
 }) {
@@ -458,7 +478,26 @@ function TarifasEditor({
 
   return (
     <div className="mt-4">
-      <p className="text-sm text-muted">
+      {/* País: decide moneda y impuesto (IGV en Perú, IVA en España). */}
+      <label className="block">
+        <span className="text-sm font-semibold text-ink">País donde operas</span>
+        <select
+          value={settings.country ?? "PE"}
+          onChange={(e) =>
+            onChange({ ...settings, country: e.target.value as CountryCode })
+          }
+          className="mt-1 w-52 rounded-xl border border-line bg-background px-4 py-2.5 outline-none focus:border-brand"
+        >
+          {Object.values(COUNTRY_PRESETS).map((preset) => (
+            <option key={preset.code} value={preset.code}>
+              {preset.name} ({currencySymbol(preset.currency.code)} ·{" "}
+              {preset.tax.name})
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <p className="mt-4 text-sm text-muted">
         {hasModuleCatalog
           ? "Añade tarifas propias además de las de tu gremio; aparecerán en el selector de servicios."
           : "Define aquí tus servicios y precios; aparecerán en el selector para facturar en un clic."}
@@ -473,7 +512,7 @@ function TarifasEditor({
             >
               <span className="font-semibold text-ink">{service.name}</span>
               <span className="flex items-center gap-3">
-                <span>{formatCents(service.priceCents)}</span>
+                <span>{formatMoney(service.priceCents, currency)}</span>
                 <button
                   type="button"
                   onClick={() => removeService(service.id)}
@@ -500,7 +539,9 @@ function TarifasEditor({
           />
         </label>
         <label className="block">
-          <span className="text-sm font-semibold text-ink">Precio (€)</span>
+          <span className="text-sm font-semibold text-ink">
+            Precio ({currencySymbol(currency)})
+          </span>
           <input
             type="number"
             min={0}
@@ -521,7 +562,9 @@ function TarifasEditor({
       </div>
 
       <label className="mt-5 block">
-        <span className="text-sm font-semibold text-ink">Tipo de IVA (%)</span>
+        <span className="text-sm font-semibold text-ink">
+          Tipo de {taxName} (%)
+        </span>
         <input
           type="number"
           min={0}
@@ -538,8 +581,8 @@ function TarifasEditor({
           className="mt-1 w-28 rounded-xl border border-line bg-background px-4 py-2.5 outline-none focus:border-brand"
         />
         <span className="mt-1 block text-xs text-muted">
-          Vacío = el de tu gremio ({defaultTaxRatePercent} %). Verifica el tipo
-          aplicable a tu actividad.
+          Vacío = el de tu país/gremio ({defaultTaxRatePercent} %). Verifica el
+          tipo aplicable a tu actividad.
         </span>
       </label>
     </div>
@@ -548,6 +591,7 @@ function TarifasEditor({
 
 /** Tabla-resumen del borrador: conceptos e importes calculados. */
 function InvoiceSummary({ invoice }: { invoice: Invoice }) {
+  const currency = invoiceCurrency(invoice);
   return (
     <div className="mt-4 overflow-x-auto">
       <table className="w-full text-sm">
@@ -564,9 +608,11 @@ function InvoiceSummary({ invoice }: { invoice: Invoice }) {
             <tr key={index} className="border-b border-line">
               <td className="py-2 pr-4 text-ink">{line.concept}</td>
               <td className="py-2 pr-4">{line.quantity}</td>
-              <td className="py-2 pr-4">{formatCents(line.unitPriceCents)}</td>
+              <td className="py-2 pr-4">
+                {formatMoney(line.unitPriceCents, currency)}
+              </td>
               <td className="py-2 text-right font-semibold text-ink">
-                {formatCents(line.totalCents)}
+                {formatMoney(line.totalCents, currency)}
               </td>
             </tr>
           ))}
@@ -576,20 +622,24 @@ function InvoiceSummary({ invoice }: { invoice: Invoice }) {
             <td colSpan={3} className="py-2 pr-4 text-right text-muted">
               Subtotal
             </td>
-            <td className="py-2 text-right">{formatCents(invoice.subtotalCents)}</td>
+            <td className="py-2 text-right">
+              {formatMoney(invoice.subtotalCents, currency)}
+            </td>
           </tr>
           <tr>
             <td colSpan={3} className="py-2 pr-4 text-right text-muted">
-              IVA ({invoice.taxRatePercent} %)
+              {invoiceTaxName(invoice)} ({invoice.taxRatePercent} %)
             </td>
-            <td className="py-2 text-right">{formatCents(invoice.taxCents)}</td>
+            <td className="py-2 text-right">
+              {formatMoney(invoice.taxCents, currency)}
+            </td>
           </tr>
           <tr>
             <td colSpan={3} className="py-2 pr-4 text-right font-semibold text-ink">
               Total
             </td>
             <td className="font-display py-2 text-right text-lg font-bold text-ink">
-              {formatCents(invoice.totalCents)}
+              {formatMoney(invoice.totalCents, currency)}
             </td>
           </tr>
         </tfoot>

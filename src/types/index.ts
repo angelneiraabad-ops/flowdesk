@@ -90,6 +90,10 @@ export interface Invoice {
   taxRatePercent: number;
   taxCents: number;
   totalCents: number;
+  /** Nombre del impuesto ("IGV", "IVA"…); ausente = "IVA" (facturas antiguas). */
+  taxName?: string;
+  /** Moneda de la factura; ausente = "EUR" (facturas antiguas). */
+  currency?: "PEN" | "EUR";
   /** Nota legal sobre el impuesto (viene de la base de conocimiento). */
   taxNote: string;
   status: "borrador" | "aprobada";
@@ -107,15 +111,18 @@ export interface UserService {
   priceCents: number;
 }
 
-/** Configuración propia del usuario (tarifas, impuestos). */
+/** Configuración propia del usuario (país, tarifas, impuestos). */
 export interface UserSettings {
+  /** País de operación; null = el predeterminado (Perú). */
+  country: "PE" | "ES" | null;
   services: UserService[];
-  /** Tipo de IVA elegido por el usuario; null = el de su gremio/núcleo. */
+  /** Tipo de impuesto elegido por el usuario; null = el de su país/gremio. */
   taxRatePercent: number | null;
 }
 
 /** Configuración vacía para usuarios que aún no tocaron nada. */
 export const EMPTY_SETTINGS: UserSettings = {
+  country: null,
   services: [],
   taxRatePercent: null,
 };
@@ -128,6 +135,14 @@ export const EMPTY_SETTINGS: UserSettings = {
  */
 export interface Subscription {
   plan: "free" | "pro";
+  /** Plan de pago concreto ("individual", "empresa"). */
+  planId?: string;
+  /** Pasarela que gestionó la suscripción ("mercadopago"). */
+  provider?: string;
+  /** Estado en la pasarela ("authorized", "cancelled"…). */
+  status?: string;
+  /** Id de la suscripción en la pasarela, para consultas y auditoría. */
+  externalId?: string;
 }
 
 /** Resultado completo del motor: el plan de fases personalizado. */

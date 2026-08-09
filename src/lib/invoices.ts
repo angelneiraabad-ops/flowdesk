@@ -13,41 +13,60 @@ import type {
   GuildKnowledge,
   GuildService,
 } from "@/lib/knowledge";
+import { getCountryPreset, type CurrencyCode } from "@/lib/country";
 
 /** Catálogo y reglas con los que se factura de verdad. */
 export interface InvoicingConfig {
   /** Tarifas del módulo del gremio + las definidas por el usuario. */
   services: GuildService[];
-  invoicing: GuildInvoicingRules;
+  invoicing: Pick<GuildInvoicingRules, "taxRatePercent" | "taxNote" | "numberPrefix">;
+  /** Nombre del impuesto según el país ("IGV" en Perú, "IVA" en España). */
+  taxName: string;
+  currency: CurrencyCode;
 }
 
 /**
- * Mezcla el conocimiento activo con la configuración del usuario:
- * sus tarifas se suman al catálogo del módulo (si lo hay), y su
- * tipo de IVA, si lo fijó, manda sobre el del gremio/núcleo.
+ * Mezcla país, gremio y configuración del usuario. Precedencia del
+ * tipo impositivo:
+ *   1. El que fijó el usuario en «Mis tarifas» (si lo fijó).
+ *   2. Las reglas del módulo del gremio, SOLO si son de su país.
+ *   3. El impuesto por defecto del país (IGV 18 % en Perú, IVA 21 %
+ *      en España).
  */
 export function resolveInvoicingConfig(
   knowledge: GuildKnowledge,
   settings: UserSettings,
 ): InvoicingConfig {
+  const preset = getCountryPreset(settings.country);
+
   const userServices: GuildService[] = settings.services.map((service) => ({
     id: `user-${service.id}`,
     name: service.name,
     defaultPriceCents: service.priceCents,
   }));
 
-  const invoicing: GuildInvoicingRules =
-    settings.taxRatePercent !== null
-      ? {
-          ...knowledge.invoicing,
-          taxRatePercent: settings.taxRatePercent,
-          taxNote: `IVA al ${settings.taxRatePercent} % (configurado por ti — verifica el tipo aplicable a tu actividad).`,
-        }
-      : knowledge.invoicing;
+  let taxRatePercent: number;
+  let taxNote: string;
+  if (settings.taxRatePercent !== null) {
+    taxRatePercent = settings.taxRatePercent;
+    taxNote = `${preset.tax.name} al ${taxRatePercent} % (configurado por ti — verifica el tipo aplicable a tu actividad).`;
+  } else if (knowledge.invoicing.country === preset.code) {
+    taxRatePercent = knowledge.invoicing.taxRatePercent;
+    taxNote = knowledge.invoicing.taxNote;
+  } else {
+    taxRatePercent = preset.tax.defaultRatePercent;
+    taxNote = `${preset.tax.name} al ${taxRatePercent} % — verifica el tipo aplicable a tu actividad (pendiente de verificar).`;
+  }
 
   return {
     services: [...userServices, ...knowledge.services],
-    invoicing,
+    invoicing: {
+      taxRatePercent,
+      taxNote,
+      numberPrefix: knowledge.invoicing.numberPrefix,
+    },
+    taxName: preset.tax.name,
+    currency: preset.currency.code,
   };
 }
 
@@ -108,6 +127,8 @@ export function buildInvoiceDraft(input: InvoiceDraftInput): Invoice {
     taxRatePercent,
     taxCents,
     totalCents: subtotalCents + taxCents,
+    taxName: input.config.taxName,
+    currency: input.config.currency,
     taxNote: input.config.invoicing.taxNote,
     status: "borrador",
     createdAt: new Date().toISOString(),
@@ -135,10 +156,15 @@ export function nextInvoiceNumber(
   return `${yearPrefix}${String(highest + 1).padStart(4, "0")}`;
 }
 
-/** Formatea céntimos como euros en castellano: 4500 → "45,00 €". */
-export function formatCents(cents: number): string {
-  return new Intl.NumberFormat("es-ES", {
-    style: "currency",
-    currency: "EUR",
-  }).format(cents / 100);
+/**
+ * Moneda de una factura, con respaldo para las anteriores a la
+ * localización (se emitieron en euros).
+ */
+export function invoiceCurrency(invoice: Invoice): CurrencyCode {
+  return invoice.currency ?? "EUR";
+}
+
+/** Nombre del impuesto de una factura ("IVA" en las antiguas). */
+export function invoiceTaxName(invoice: Invoice): string {
+  return invoice.taxName ?? "IVA";
 }

@@ -1,25 +1,26 @@
 import Link from "next/link";
+import { PAID_PLANS, PER_EMPLOYEE_ADDON_CENTS } from "@/lib/pricing";
+import { formatMoney } from "@/lib/country";
 
-// PLACEHOLDER: precios de maqueta dentro de las horquillas del
-// contexto (sección 5). No hay cobro real: los botones llevan a la
-// prueba gratuita. La integración de pagos (Stripe) es de fase 2.
-const plans = [
+// Los precios salen de src/lib/pricing.ts (única fuente de verdad,
+// compartida con el checkout): lo que se muestra es lo que se cobra.
+// Cifras orientativas para el mercado peruano; pagos en modo prueba.
+const individual = PAID_PLANS.find((plan) => plan.id === "individual")!;
+const empresa = PAID_PLANS.find((plan) => plan.id === "empresa")!;
+
+const cards = [
   {
-    name: "Individual",
-    price: "19 €",
+    name: individual.name,
+    price: formatMoney(individual.amountCents, individual.currency),
     unit: "/mes",
-    audience: "Para autónomos que trabajan en solitario.",
-    features: [
-      "Fases de trabajo diseñadas a tu medida",
-      "Facturas y presupuestos automáticos",
-      "Recordatorios de cobro escalonados",
-    ],
+    audience: individual.audience,
+    features: individual.features,
     highlighted: true,
     badge: "Para empezar",
   },
   {
     name: "Por empleado",
-    price: "+12 €",
+    price: `+${formatMoney(PER_EMPLOYEE_ADDON_CENTS, "PEN")}`,
     unit: "/empleado/mes",
     audience: "Añade miembros del equipo cuando los necesites.",
     features: [
@@ -31,15 +32,11 @@ const plans = [
     badge: null,
   },
   {
-    name: "Empresa",
-    price: "79 €",
+    name: empresa.name,
+    price: formatMoney(empresa.amountCents, empresa.currency),
     unit: "/mes",
-    audience: "Para PYMEs con todo el equipo integrado.",
-    features: [
-      "Equipo completo sin coste por miembro",
-      "Resumen mensual de todo el negocio",
-      "Soporte prioritario",
-    ],
+    audience: empresa.audience,
+    features: empresa.features,
     highlighted: false,
     badge: null,
   },
@@ -53,12 +50,12 @@ export function Precios() {
           Un precio pequeño por recuperar tus horas
         </h2>
         <p className="mt-3 text-muted">
-          Precios orientativos del prototipo — aún sin cobro real. Todos los
-          planes empiezan con una prueba gratuita.
+          Precios orientativos para Perú. Los pagos están en modo prueba: no se
+          cobra dinero real. Todos los planes empiezan con una prueba gratuita.
         </p>
 
         <div className="mt-10 grid gap-6 md:grid-cols-3">
-          {plans.map((plan) => (
+          {cards.map((plan) => (
             <div
               key={plan.name}
               className={`flex flex-col rounded-2xl border bg-background p-6 ${
