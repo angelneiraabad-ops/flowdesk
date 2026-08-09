@@ -122,6 +122,62 @@ IA de `.env.example` (`AI_PROVIDER_*`, `AI_MODEL_*` y las `AI_API_KEY_*` de
 los proveedores elegidos — con claves de pago, no los free tiers de
 desarrollo) y redespliega. Cada `git push` a `main` redespliega solo.
 
+## Pagos: Mercado Pago en modo prueba
+
+FlowDesk opera desde **Perú**, y Stripe no acepta cuentas peruanas: la pasarela
+es **Mercado Pago**, detrás de una capa abstracta
+(`src/lib/payments/paymentsClient.ts`, mismo patrón que el `aiClient`): cambiar
+de pasarela el día de mañana será cambiar configuración y una implementación,
+no reescribir la app. **Todo está en modo prueba: no se mueve dinero real.**
+
+Sin credenciales configuradas, los pagos quedan desactivados con avisos claros
+y el resto de la app funciona igual.
+
+### Crear las credenciales de PRUEBA (cuando toque activarlas)
+
+> ⚠️ Crear la cuenta de Mercado Pago (incluso para pruebas) exige **titular
+> mayor de edad con identidad real**. Si no puedes cumplirlo, este es el punto
+> de parada documentado: el código queda listo y la cuenta la creará la persona
+> adulta de la familia cuando se decida (ver «Modo real» abajo).
+
+1. Entra en [developers.mercadopago.com](https://developers.mercadopago.com) e
+   inicia sesión con una cuenta de Mercado Pago.
+2. **Tus integraciones → Crear aplicación**: nombre `FlowDesk`, producto
+   **Suscripciones** (pagos recurrentes).
+3. Dentro de la aplicación: **Credenciales de prueba** → copia el **Access
+   Token de prueba** → `MP_ACCESS_TOKEN` (en `.env.local` y en Vercel).
+4. **Webhooks** (en la misma aplicación): URL
+   `https://flowdesk-vgg2.vercel.app/api/payments/webhook`, evento de
+   suscripciones (*preapproval*); copia la **clave secreta** que te da →
+   `MP_WEBHOOK_SECRET`.
+5. En Supabase: **Project Settings → API** → copia la clave **service_role**
+   → `SUPABASE_SERVICE_ROLE_KEY`. **Solo como variable de servidor** (Vercel o
+   `.env.local`); jamás `NEXT_PUBLIC_`, jamás en git — es la que permite al
+   webhook escribir la suscripción del usuario que pagó.
+6. Redespliega y prueba: inicia sesión → **Suscripción** → «Suscribirme
+   (prueba)» → paga con una tarjeta de prueba de Mercado Pago (lista oficial en
+   su documentación; usa el titular `APRO` para pago aprobado) → al volver,
+   pulsa «Actualizar estado»: verás **Pro**, y el pie «Hecho con FlowDesk»
+   habrá desaparecido de tus facturas. Esa es la prueba de fuego.
+
+**Prueba del interruptor sin Mercado Pago** (mientras no haya credenciales):
+en Supabase → SQL Editor:
+
+```sql
+update public.user_state set subscription = '{"plan":"pro"}'
+where user_id = (select id from auth.users where email = 'TU_EMAIL');
+```
+
+Recarga la vista imprimible de una factura: el pie habrá desaparecido. Vuelve
+a `'{"plan":"free"}'` para restaurarlo.
+
+### Modo real (pendiente — decisión familiar)
+
+Pasar a cobros reales requerirá: cuenta de Mercado Pago de **titular adulto
+verificado** (identidad + validaciones de MP), **datos bancarios** para
+recibir el dinero, y sustituir las credenciales de prueba por las de
+producción. Nada de eso cambia el código: solo variables de entorno.
+
 ## Píxeles de remarketing (opcionales)
 
 Acumulan audiencia para anuncios desde el día uno. Sin IDs configurados no se
@@ -152,7 +208,10 @@ Ponlos en `.env.local` (pruebas) o en las variables de entorno de Vercel
    calculados en código— y apruébalo. La factura queda en tu historial y se
    imprime o guarda como PDF desde el navegador. El envío al cliente es
    simulado (capa 2 pendiente).
-5. **App instalable (PWA)**: en Chrome/Edge de escritorio, icono de instalar en
+5. **Suscripción** (`/suscripcion`): tu plan actual y el alta en los planes de
+   pago (modo prueba, Mercado Pago). Al suscribirte, el pie promocional de tus
+   documentos desaparece solo.
+6. **App instalable (PWA)**: en Chrome/Edge de escritorio, icono de instalar en
    la barra de direcciones; en Android, aviso de «Añadir a pantalla de inicio»;
    en iPhone, la app te muestra las instrucciones (Safari → Compartir → Añadir
    a pantalla de inicio). Una vez instalada, abre en su propia ventana y carga
@@ -173,7 +232,10 @@ src/
 │  └─ workspace/                    # Tarjetas de fase
 ├─ lib/
 │  ├─ progress.ts                   # Reglas del progreso (funciones puras)
-│  ├─ invoices.ts                   # Aritmética de facturas: céntimos, IVA, numeración (solo código)
+│  ├─ country.ts                    # Presets de país: Perú (IGV, S/) por defecto; España (IVA, €)
+│  ├─ pricing.ts                    # Planes de pago: fuente única de precios (landing + checkout)
+│  ├─ payments/paymentsClient.ts    # ÚNICA puerta a pasarelas de pago (Mercado Pago, modo prueba)
+│  ├─ invoices.ts                   # Aritmética de facturas: céntimos, impuestos, numeración (solo código)
 │  ├─ supabase.ts                   # Cliente de Supabase (claves desde .env)
 │  ├─ auth.ts                       # ÚNICA puerta a la autenticación
 │  ├─ ai/

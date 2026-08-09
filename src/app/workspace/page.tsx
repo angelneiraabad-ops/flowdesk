@@ -195,6 +195,12 @@ export default function WorkspacePage() {
             {user && (
               <div className="flex items-center gap-2">
                 <span className="hidden text-muted sm:inline">{user.email}</span>
+                <Link
+                  href="/suscripcion"
+                  className="rounded-full border border-line px-4 py-2 font-semibold text-brand-deep transition hover:border-brand"
+                >
+                  Suscripción
+                </Link>
                 <button
                   type="button"
                   onClick={handleSignOut}

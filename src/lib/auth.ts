@@ -63,6 +63,16 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
   return user ? { id: user.id, email: user.email ?? null } : null;
 }
 
+/**
+ * Token de acceso de la sesión actual, para llamar a nuestras APIs
+ * que verifican al usuario en el servidor (p. ej. el checkout).
+ */
+export async function getAccessToken(): Promise<string | null> {
+  if (!isAuthEnabled()) return null;
+  const { data } = await getSupabase().auth.getSession();
+  return data.session?.access_token ?? null;
+}
+
 /** Traduce los errores más comunes de Supabase Auth al castellano. */
 function translateAuthError(message: string): string {
   const known: Record<string, string> = {
