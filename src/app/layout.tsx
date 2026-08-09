@@ -1,21 +1,30 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Figtree } from "next/font/google";
+import { Bricolage_Grotesque, Figtree, Fraunces } from "next/font/google";
 import { PwaSetup } from "@/components/PwaSetup";
 import { CookieConsent } from "@/components/CookieConsent";
 import { ReferralCapture } from "@/components/ReferralCapture";
 import "./globals.css";
 
-// Tipografías: Bricolage para titulares (con carácter, cercana),
-// Figtree para texto (legible y amable). Se exponen como variables
-// CSS que consume globals.css / Tailwind (font-display, font-sans).
+// Tipografías:
+//  · Figtree  → cuerpo de toda la app (legible, cálida; no es Inter).
+//  · Bricolage → titulares del interior de la app (workspace, etc.).
+//  · Fraunces → titulares SOLO de la landing (serif display cálida,
+//    da autoridad tranquila). Se aplica con la clase font-serif; el
+//    resto de la app no cambia.
+const sans = Figtree({
+  variable: "--font-figtree",
+  subsets: ["latin"],
+});
+
 const display = Bricolage_Grotesque({
   variable: "--font-bricolage",
   subsets: ["latin"],
 });
 
-const sans = Figtree({
-  variable: "--font-figtree",
+const serif = Fraunces({
+  variable: "--font-fraunces",
   subsets: ["latin"],
+  axes: ["opsz", "SOFT"],
 });
 
 export const metadata: Metadata = {
@@ -23,9 +32,9 @@ export const metadata: Metadata = {
   metadataBase: process.env.NEXT_PUBLIC_APP_URL
     ? new URL(process.env.NEXT_PUBLIC_APP_URL)
     : undefined,
-  title: "FlowDesk — Deja de hacer lo que odias. Vuelve a lo tuyo.",
+  title: "FlowDesk — Tu negocio genera papeleo. FlowDesk lo hace por ti.",
   description:
-    "FlowDesk automatiza el papeleo de tu negocio —facturas, impagos, partes— para que dediques tu tiempo a tu especialidad.",
+    "Facturas, cobros y trámites: FlowDesk los prepara solos, para que tú te dediques a tu trabajo.",
   // PWA: icono para iOS y comportamiento al añadir a pantalla de inicio.
   icons: { apple: "/icons/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "FlowDesk", statusBarStyle: "default" },
@@ -39,7 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="es"
-      className={`${display.variable} ${sans.variable} h-full antialiased`}
+      className={`${sans.variable} ${display.variable} ${serif.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         {children}

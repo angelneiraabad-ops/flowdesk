@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PAID_PLANS, PER_EMPLOYEE_ADDON_CENTS } from "@/lib/pricing";
 import { formatMoney } from "@/lib/country";
+import { Reveal } from "@/components/landing/Reveal";
 
 // Los precios salen de src/lib/pricing.ts (única fuente de verdad,
 // compartida con el checkout): lo que se muestra es lo que se cobra.
@@ -44,58 +45,77 @@ const cards = [
 
 export function Precios() {
   return (
-    <section id="precios" className="border-y border-line bg-surface py-20">
+    <section id="precios" className="py-24">
       <div className="mx-auto max-w-6xl px-6">
-        <h2 className="font-display text-3xl font-bold text-ink sm:text-4xl">
-          Un precio pequeño por recuperar tus horas
-        </h2>
-        <p className="mt-3 text-muted">
-          Precios orientativos para Perú. Los pagos están en modo prueba: no se
-          cobra dinero real. Todos los planes empiezan con una prueba gratuita.
-        </p>
+        <Reveal>
+          <h2 className="font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+            Un precio pequeño por recuperar tus horas
+          </h2>
+          <p className="mt-3 text-muted">
+            Empieza gratis, sin tarjeta. Los pagos están en pruebas: no se cobra
+            nada todavía.
+          </p>
+        </Reveal>
 
-        <div className="mt-10 grid gap-6 md:grid-cols-3">
+        <div className="mt-12 grid gap-6 md:grid-cols-3">
           {cards.map((plan) => (
             <div
               key={plan.name}
-              className={`flex flex-col rounded-2xl border bg-background p-6 ${
-                plan.highlighted ? "border-brand shadow-md" : "border-line"
+              className={`flex flex-col rounded-3xl border bg-surface p-7 transition-all duration-200 hover:-translate-y-1 ${
+                plan.highlighted
+                  ? "border-brand shadow-[0_20px_50px_-30px_rgba(14,74,66,0.5)]"
+                  : "border-line hover:border-brand/40"
               }`}
             >
               <div className="flex items-center justify-between">
-                <h3 className="font-display text-lg font-bold text-ink">
+                <h3 className="font-serif text-xl font-semibold text-ink">
                   {plan.name}
                 </h3>
                 {plan.badge && (
-                  <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-deep">
+                  <span className="rounded-full bg-accent/15 px-3 py-1 text-xs font-semibold text-accent">
                     {plan.badge}
                   </span>
                 )}
               </div>
               <p className="mt-4">
-                <span className="font-display text-4xl font-bold text-ink">
+                <span className="font-serif text-4xl font-semibold text-ink">
                   {plan.price}
                 </span>
                 <span className="text-muted">{plan.unit}</span>
               </p>
               <p className="mt-2 text-sm text-muted">{plan.audience}</p>
-              <ul className="mt-5 flex-1 space-y-2 text-sm text-ink">
+              <ul className="mt-6 flex-1 space-y-2.5 text-sm text-ink">
                 {plan.features.map((feature) => (
-                  <li key={feature} className="flex gap-2">
-                    <span className="text-brand">✓</span>
+                  <li key={feature} className="flex items-start gap-2.5">
+                    <svg
+                      className="mt-0.5 shrink-0 text-brand"
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      aria-hidden
+                    >
+                      <path
+                        d="M20 7L10 17l-5-5"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
                     {feature}
                   </li>
                 ))}
               </ul>
               <Link
                 href="/onboarding"
-                className={`mt-6 rounded-full px-5 py-2.5 text-center text-sm font-semibold transition ${
+                className={`mt-7 rounded-full px-5 py-3 text-center text-sm font-semibold transition ${
                   plan.highlighted
                     ? "bg-brand text-white hover:bg-brand-deep"
                     : "border border-line bg-surface text-brand-deep hover:border-brand"
                 }`}
               >
-                Empezar la prueba gratuita
+                Pruébala gratis
               </Link>
             </div>
           ))}
