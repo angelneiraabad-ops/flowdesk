@@ -17,7 +17,7 @@ const cards = [
     audience: individual.audience,
     features: individual.features,
     highlighted: true,
-    badge: "Para empezar",
+    badge: "Recomendado",
   },
   {
     name: "Por empleado",

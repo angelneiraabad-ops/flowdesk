@@ -5,6 +5,10 @@ import { ParaQuien } from "@/components/landing/ParaQuien";
 import { ComoFunciona } from "@/components/landing/ComoFunciona";
 import { Precios } from "@/components/landing/Precios";
 import { CierreCta } from "@/components/landing/CierreCta";
+// Prueba social: hueco previsto, desactivado hasta tener testimonios
+// REALES. Para activarlo: rellena TESTIMONIALS en PruebaSocial.tsx y
+// descomenta la importación y el <PruebaSocial /> de abajo.
+// import { PruebaSocial } from "@/components/landing/PruebaSocial";
 
 export default function LandingPage() {
   return (
@@ -15,6 +19,7 @@ export default function LandingPage() {
         <ParaQuien />
         <ComoFunciona />
         <Precios />
+        {/* <PruebaSocial /> */}
         <CierreCta />
       </main>
       <Footer />

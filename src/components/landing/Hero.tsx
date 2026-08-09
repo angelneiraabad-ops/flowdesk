@@ -34,7 +34,8 @@ export function Hero() {
             >
               Pruébala gratis
             </Link>
-            <span className="text-sm text-muted">
+            <span className="inline-flex items-center gap-2 rounded-full bg-brand-soft px-4 py-2 text-sm font-medium text-brand-deep">
+              <CheckCircle small />
               Sin tarjeta · Listo en dos minutos
             </span>
           </div>
@@ -55,7 +56,15 @@ export function Hero() {
  */
 function HeroPreview() {
   return (
-    <div className="mx-auto w-full max-w-md rounded-3xl border border-line bg-surface p-6 shadow-[0_20px_60px_-30px_rgba(14,74,66,0.45)]">
+    <div className="relative mx-auto w-full max-w-md rounded-3xl border border-line bg-surface p-6 shadow-[0_20px_60px_-30px_rgba(14,74,66,0.45)]">
+      {/* Sello "Listo": el resultado de un vistazo. */}
+      <span className="absolute -right-3 -top-3 rotate-[10deg] rounded-xl border-2 border-brand bg-surface px-3 py-1.5 shadow-sm">
+        <span className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wide text-brand">
+          <CheckCircle small />
+          Listo
+        </span>
+      </span>
+
       <div className="flex items-center justify-between">
         <p className="text-sm font-semibold text-ink">Preparado por FlowDesk</p>
         <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-deep">
