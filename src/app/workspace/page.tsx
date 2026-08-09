@@ -196,6 +196,12 @@ export default function WorkspacePage() {
               <div className="flex items-center gap-2">
                 <span className="hidden text-muted sm:inline">{user.email}</span>
                 <Link
+                  href="/referidos"
+                  className="rounded-full border border-line px-4 py-2 font-semibold text-brand-deep transition hover:border-brand"
+                >
+                  Invitar
+                </Link>
+                <Link
                   href="/suscripcion"
                   className="rounded-full border border-line px-4 py-2 font-semibold text-brand-deep transition hover:border-brand"
                 >

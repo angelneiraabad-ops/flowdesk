@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Figtree } from "next/font/google";
 import { PwaSetup } from "@/components/PwaSetup";
 import { CookieConsent } from "@/components/CookieConsent";
+import { ReferralCapture } from "@/components/ReferralCapture";
 import "./globals.css";
 
 // Tipografías: Bricolage para titulares (con carácter, cercana),
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         {children}
+        <ReferralCapture />
         <PwaSetup />
         <CookieConsent />
       </body>

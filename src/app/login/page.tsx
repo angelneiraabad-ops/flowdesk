@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { getCurrentUser, isAuthEnabled, signIn, signUp } from "@/lib/auth";
+import { attributePendingReferral } from "@/lib/referralClient";
 
 type Mode = "entrar" | "crear";
 
@@ -38,6 +39,9 @@ export default function LoginPage() {
     try {
       if (mode === "entrar") {
         await signIn(email, password);
+        // Cubre el alta con confirmación por email: al entrar por
+        // primera vez se registra el referido pendiente.
+        await attributePendingReferral();
         router.push("/workspace");
       } else {
         const { needsEmailConfirmation } = await signUp(email, password);
@@ -46,6 +50,8 @@ export default function LoginPage() {
             "Cuenta creada. Revisa tu correo y pulsa el enlace de confirmación; después vuelve aquí y entra.",
           );
         } else {
+          // Alta con sesión inmediata: atribuir ya el referido.
+          await attributePendingReferral();
           router.push("/onboarding");
         }
       }

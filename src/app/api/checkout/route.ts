@@ -5,15 +5,23 @@
 //
 // El POST verifica la sesión de Supabase EN EL SERVIDOR (con el
 // token que envía el navegador): no nos fiamos de un userId que
-// diga el cliente.
+// diga el cliente. Aplica los créditos por referido disponibles
+// como meses gratis (descuento real diferido).
 // ============================================================
 
 import { NextResponse } from "next/server";
 import { getPaidPlan } from "@/lib/pricing";
+import { computeCreditedCheckout } from "@/lib/referral";
 import {
   createSubscriptionCheckout,
   isPaymentsConfigured,
 } from "@/lib/payments/paymentsClient";
+import {
+  bearerToken,
+  hasServiceRole,
+  verifySupabaseToken,
+} from "@/lib/server/supabaseAdmin";
+import { reserveCreditsForCheckout } from "@/lib/server/referralService";
 
 export async function GET() {
   return NextResponse.json({ configured: isPaymentsConfigured() });
@@ -21,8 +29,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   // 1. Usuario autenticado (token de Supabase → verificado server-side).
-  const authHeader = request.headers.get("authorization") ?? "";
-  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
+  const token = bearerToken(request);
   if (!token) {
     return NextResponse.json(
       { error: "Inicia sesión para suscribirte." },
@@ -61,12 +68,21 @@ export async function POST(request: Request) {
   }
 
   try {
+    // 4. Créditos por referido → meses gratis (si hay service_role).
+    //    Se reservan aquí y se consumen al activarse la suscripción.
+    let freeMonths = 0;
+    if (hasServiceRole()) {
+      freeMonths = await reserveCreditsForCheckout(user.id);
+    }
+    const { startDate } = computeCreditedCheckout(freeMonths);
+
     const { checkoutUrl } = await createSubscriptionCheckout({
       planId: plan.id,
       userId: user.id,
       payerEmail: user.email,
+      startDate: freeMonths > 0 ? startDate : undefined,
     });
-    return NextResponse.json({ checkoutUrl });
+    return NextResponse.json({ checkoutUrl, freeMonths });
   } catch (error) {
     console.error("[checkout] Error creando la suscripción:", error);
     return NextResponse.json(
@@ -74,21 +90,4 @@ export async function POST(request: Request) {
       { status: 502 },
     );
   }
-}
-
-/** Valida el token contra Supabase Auth y devuelve el usuario real. */
-async function verifySupabaseToken(
-  token: string,
-): Promise<{ id: string; email: string } | null> {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!supabaseUrl || !anonKey) return null;
-
-  const response = await fetch(`${supabaseUrl}/auth/v1/user`, {
-    headers: { apikey: anonKey, Authorization: `Bearer ${token}` },
-  });
-  if (!response.ok) return null;
-
-  const data = (await response.json()) as { id?: string; email?: string };
-  return data.id ? { id: data.id, email: data.email ?? "" } : null;
 }

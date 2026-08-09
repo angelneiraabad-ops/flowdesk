@@ -14,8 +14,12 @@ create table if not exists public.user_state (
   progress jsonb,
   invoices jsonb,
   settings jsonb,
-  -- La escribirá el webhook de Stripe (sesión futura); el cliente la lee.
+  -- La escribe el webhook de pagos; el cliente solo la lee.
   subscription jsonb,
+  -- Datos de referido: mi código, quién me trajo, mis créditos, a
+  -- quién he traído. La escriben los endpoints de servicio (con
+  -- service_role), el cliente solo la lee.
+  referral jsonb,
   updated_at timestamptz not null default now()
 );
 
@@ -24,6 +28,7 @@ create table if not exists public.user_state (
 alter table public.user_state add column if not exists invoices jsonb;
 alter table public.user_state add column if not exists settings jsonb;
 alter table public.user_state add column if not exists subscription jsonb;
+alter table public.user_state add column if not exists referral jsonb;
 
 -- ------------------------------------------------------------
 -- Row Level Security: la privacidad se impone EN la base de
@@ -49,3 +54,32 @@ create policy "update_own" on public.user_state
 drop policy if exists "delete_own" on public.user_state;
 create policy "delete_own" on public.user_state
   for delete using (auth.uid() = user_id);
+
+-- ============================================================
+-- Índice de códigos de referido (de usuario y de creador).
+--
+-- Filas de usuario:  kind = 'user',   user_id = su id.
+-- Códigos de creador: kind = 'lifetime' | 'commission',
+--                     user_id = null, los insertas tú a mano
+--                     (ver README → Referidos → Códigos de creador).
+--
+-- RLS activado y SIN políticas para el cliente: solo el servidor
+-- (service_role) puede leer o escribir esta tabla. Así nadie puede
+-- enumerar códigos ni auto-asignarse crédito desde el navegador.
+-- ============================================================
+create table if not exists public.referral_codes (
+  code text primary key,
+  user_id uuid references auth.users (id) on delete cascade,
+  kind text not null default 'user', -- 'user' | 'lifetime' | 'commission'
+  label text,                        -- nombre del creador / notas (informativo)
+  paid_signups integer not null default 0, -- altas de pago traídas (creador 'commission')
+  created_at timestamptz not null default now()
+);
+
+-- Un usuario tiene como mucho un código propio.
+create unique index if not exists referral_codes_user_id_key
+  on public.referral_codes (user_id)
+  where kind = 'user';
+
+alter table public.referral_codes enable row level security;
+-- (Deliberadamente sin políticas: el acceso es 100 % de servidor.)

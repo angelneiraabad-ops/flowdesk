@@ -178,6 +178,66 @@ verificado** (identidad + validaciones de MP), **datos bancarios** para
 recibir el dinero, y sustituir las credenciales de prueba por las de
 producción. Nada de eso cambia el código: solo variables de entorno.
 
+## Referidos, créditos y códigos de creador
+
+Cada usuario tiene un **código y un enlace** (`…/?ref=CODIGO`). Cuando alguien
+llega con ese enlace y se registra, el servidor graba quién lo trajo (atribución
+de primer contacto, inmutable, sin auto-referencia). Cuando ese referido pasa a
+un plan de pago, quien lo trajo **gana un mes de crédito** (acumulable), que se
+aplica como meses gratis en su siguiente alta.
+
+**Seguridad:** toda la lógica que cruza usuarios (acreditar al referidor, contar
+comisiones, conceder acceso vitalicio) ocurre en el servidor con la clave
+`service_role`; la tabla `referral_codes` tiene RLS sin políticas de cliente
+(100 % server-only). Por eso **los referidos necesitan `SUPABASE_SERVICE_ROLE_KEY`**
+configurada (la misma que ya usa el webhook de pagos). Sin ella, la app funciona
+pero el panel de referidos avisa de que no están activos.
+
+Requisito previo: re-ejecuta [`supabase/schema.sql`](supabase/schema.sql) (añade
+la columna `referral` y la tabla `referral_codes`; es idempotente).
+
+### Cómo genero yo un código de creador (a mano)
+
+Para tus colaboradores, inserta filas en `referral_codes` desde **Supabase → SQL
+Editor** (solo tú, con tu login del dashboard — sin panel de admin que proteger).
+Dos tipos:
+
+**Vitalicio** (cuenta pro gratis y permanente — el trueque por reseña):
+
+```sql
+insert into public.referral_codes (code, kind, label)
+values ('RESENA-ANA', 'lifetime', 'Ana — reseña YouTube');
+```
+
+**Comisión** (cuenta cuántas altas de pago trae, para liquidarle después):
+
+```sql
+insert into public.referral_codes (code, kind, label)
+values ('CREADOR-LUIS', 'commission', 'Luis — Instagram');
+```
+
+Elige el `code` que quieras (en mayúsculas, sin espacios) y pásaselo al creador
+como `…/?ref=CODIGO`. Quien se registre con un código **vitalicio** recibe pro
+permanente al instante; con uno de **comisión**, cada vez que ese usuario pase a
+pago se suma 1 a su contador. Para ver lo que debes liquidar:
+
+```sql
+select code, label, paid_signups from public.referral_codes
+where kind = 'commission' order by paid_signups desc;
+```
+
+> La **liquidación** al creador (pagarle) es un placeholder: hoy solo se cuenta.
+> El pago real se hará cuando exista el modo real de la pasarela.
+
+### Qué queda para el modo real
+
+- **Descuento por crédito**: implementado y aislado en `computeCreditedCheckout()`
+  + el `start_date` diferido de Mercado Pago (marcado `PUNTO REAL DEL DESCUENTO`
+  en `paymentsClient.ts`). Se activa en cuanto haya credenciales reales de MP.
+- **Liberar créditos reservados** si un checkout se abandona (hoy quedan como
+  `pendingCredits`): reconciliar con el estado real de la pasarela.
+- **Liquidación de comisiones** a creadores (hoy solo contador).
+
 ## Píxeles de remarketing (opcionales)
 
 Acumulan audiencia para anuncios desde el día uno. Sin IDs configurados no se
@@ -211,7 +271,9 @@ Ponlos en `.env.local` (pruebas) o en las variables de entorno de Vercel
 5. **Suscripción** (`/suscripcion`): tu plan actual y el alta en los planes de
    pago (modo prueba, Mercado Pago). Al suscribirte, el pie promocional de tus
    documentos desaparece solo.
-6. **App instalable (PWA)**: en Chrome/Edge de escritorio, icono de instalar en
+6. **Invitar** (`/referidos`): tu código, tu enlace para compartir, a quién has
+   traído y tus créditos acumulados.
+7. **App instalable (PWA)**: en Chrome/Edge de escritorio, icono de instalar en
    la barra de direcciones; en Android, aviso de «Añadir a pantalla de inicio»;
    en iPhone, la app te muestra las instrucciones (Safari → Compartir → Añadir
    a pantalla de inicio). Una vez instalada, abre en su propia ventana y carga
@@ -235,6 +297,9 @@ src/
 │  ├─ country.ts                    # Presets de país: Perú (IGV, S/) por defecto; España (IVA, €)
 │  ├─ pricing.ts                    # Planes de pago: fuente única de precios (landing + checkout)
 │  ├─ payments/paymentsClient.ts    # ÚNICA puerta a pasarelas de pago (Mercado Pago, modo prueba)
+│  ├─ referral.ts                   # Referidos: helpers puros (código, cálculo de créditos)
+│  ├─ server/supabaseAdmin.ts       # Acceso de servidor con service_role (SOLO servidor)
+│  ├─ server/referralService.ts     # Lógica de referidos que cruza usuarios (SOLO servidor)
 │  ├─ invoices.ts                   # Aritmética de facturas: céntimos, impuestos, numeración (solo código)
 │  ├─ supabase.ts                   # Cliente de Supabase (claves desde .env)
 │  ├─ auth.ts                       # ÚNICA puerta a la autenticación

@@ -18,6 +18,7 @@ import type {
   Invoice,
   PhasePlan,
   PlanProgress,
+  Referral,
   Subscription,
   UserProfile,
   UserSettings,
@@ -37,10 +38,12 @@ export interface StoredState {
   /** Configuración del usuario (tarifas, impuestos). */
   settings: UserSettings;
   /**
-   * Suscripción del usuario; null = plan gratuito. La escribirá el
-   * webhook de Stripe (sesión futura) — el cliente solo la LEE.
+   * Suscripción del usuario; null = plan gratuito. La escribe el
+   * webhook de pagos — el cliente solo la LEE.
    */
   subscription: Subscription | null;
+  /** Datos de referido (código, créditos, a quién trajo); solo lectura. */
+  referral: Referral | null;
 }
 
 // --- API pública --------------------------------------------
@@ -82,6 +85,7 @@ export async function loadState(): Promise<StoredState> {
       invoices: guestRead<Invoice[]>(GUEST_KEYS.invoices) ?? [],
       settings: guestRead<UserSettings>(GUEST_KEYS.settings) ?? EMPTY_SETTINGS,
       subscription: null, // en modo invitado no hay suscripciones
+      referral: null, // ni referidos
     };
   }
 
@@ -94,12 +98,13 @@ export async function loadState(): Promise<StoredState> {
       invoices: [],
       settings: EMPTY_SETTINGS,
       subscription: null,
+      referral: null,
     };
   }
 
   const { data, error } = await getSupabase()
     .from(TABLE)
-    .select("profile, plan, progress, invoices, settings, subscription")
+    .select("profile, plan, progress, invoices, settings, subscription, referral")
     .eq("user_id", userId)
     .maybeSingle();
 
@@ -113,6 +118,7 @@ export async function loadState(): Promise<StoredState> {
     invoices: (data?.invoices as Invoice[] | null) ?? [],
     settings: (data?.settings as UserSettings | null) ?? EMPTY_SETTINGS,
     subscription: (data?.subscription as Subscription | null) ?? null,
+    referral: (data?.referral as Referral | null) ?? null,
   };
 }
 

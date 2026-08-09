@@ -143,6 +143,43 @@ export interface Subscription {
   status?: string;
   /** Id de la suscripción en la pasarela, para consultas y auditoría. */
   externalId?: string;
+  /**
+   * Cómo se obtuvo el acceso pro:
+   *   "payment"  → suscripción de pago normal.
+   *   "lifetime" → concedido por un código de creador vitalicio
+   *                (gratis y permanente, sin pasarela).
+   */
+  grant?: "payment" | "lifetime";
+}
+
+// --- Referidos -----------------------------------------------
+
+/** Una persona que traje: se guarda anonimizada (sin su email). */
+export interface ReferralEntry {
+  /** Identificador opaco y corto (no es el id real del usuario). */
+  ref: string;
+  /** Cuándo se registró con mi enlace (ISO). */
+  joinedAt: string;
+  /** "registrado" al darse de alta; "pago" cuando pasa a plan de pago. */
+  status: "registrado" | "pago";
+}
+
+/** Datos de referido de un usuario (columna `referral` de user_state). */
+export interface Referral {
+  /** Mi código único para compartir. */
+  code: string;
+  /** Id del usuario que me trajo; null si llegué por mi cuenta. Inmutable. */
+  referredBy: string | null;
+  /** Código concreto con el que me registré (puede ser de creador). */
+  referredByCode: string | null;
+  /** Meses de crédito acumulados por traer gente que ha pagado. */
+  credits: number;
+  /** Personas que he traído (anonimizadas). */
+  referrals: ReferralEntry[];
+  /** Guarda interna: mi conversión a pago ya acreditó a quien me trajo. */
+  creditedReferrer?: boolean;
+  /** Créditos reservados para el checkout en curso (se consumen al activarse). */
+  pendingCredits?: number;
 }
 
 /** Resultado completo del motor: el plan de fases personalizado. */

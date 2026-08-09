@@ -19,6 +19,8 @@ import {
   fetchGatewaySubscription,
   isPaymentsConfigured,
 } from "@/lib/payments/paymentsClient";
+import { upsertUserState } from "@/lib/server/supabaseAdmin";
+import { processPaidConversion } from "@/lib/server/referralService";
 
 export async function POST(request: Request) {
   if (!isPaymentsConfigured()) {
@@ -62,15 +64,25 @@ export async function POST(request: Request) {
       return NextResponse.json({ ignored: true });
     }
 
+    const authorized = gateway.status === "authorized";
     const subscription: Subscription = {
-      plan: gateway.status === "authorized" ? "pro" : "free",
+      plan: authorized ? "pro" : "free",
       planId: gateway.planId ?? undefined,
       provider: "mercadopago",
       status: gateway.status,
       externalId: gateway.externalId,
+      grant: "payment",
     };
 
-    await writeSubscription(gateway.userId, subscription);
+    await upsertUserState(gateway.userId, { subscription });
+
+    // Al activarse el pago: acreditar a quien lo trajo (o sumar al
+    // contador del código de creador) y consumir los créditos que
+    // aplicó en el checkout. Idempotente.
+    if (authorized) {
+      await processPaidConversion(gateway.userId);
+    }
+
     console.log(
       `[webhook] subscription ${gateway.status} → plan ${subscription.plan} (user ${gateway.userId})`,
     );
@@ -79,48 +91,6 @@ export async function POST(request: Request) {
     console.error("[webhook] Error procesando el aviso:", error);
     // 500 → la pasarela reintentará el aviso más tarde.
     return NextResponse.json({ error: "Error interno." }, { status: 500 });
-  }
-}
-
-/**
- * Escribe la suscripción en la fila del usuario (upsert). Requiere
- * la clave service_role: el webhook actúa sobre usuarios arbitrarios
- * y RLS (correctamente) impide eso a la clave pública.
- */
-async function writeSubscription(
-  userId: string,
-  subscription: Subscription,
-): Promise<void> {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseUrl || !serviceKey) {
-    throw new Error(
-      "Falta SUPABASE_SERVICE_ROLE_KEY (variable SOLO de servidor) para escribir la suscripción.",
-    );
-  }
-
-  const response = await fetch(
-    `${supabaseUrl}/rest/v1/user_state?on_conflict=user_id`,
-    {
-      method: "POST",
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-        "Content-Type": "application/json",
-        Prefer: "resolution=merge-duplicates",
-      },
-      body: JSON.stringify([
-        {
-          user_id: userId,
-          subscription,
-          updated_at: new Date().toISOString(),
-        },
-      ]),
-    },
-  );
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    throw new Error(`Supabase respondió HTTP ${response.status}. ${detail.slice(0, 300)}`);
   }
 }
 

@@ -50,6 +50,11 @@ export interface CheckoutInput {
   planId: PaidPlanId;
   userId: string;
   payerEmail: string;
+  /**
+   * Fecha en que empieza a cobrarse. Si es futura (créditos por
+   * referido → meses gratis), la pasarela no cobra hasta entonces.
+   */
+  startDate?: Date;
 }
 
 export async function createSubscriptionCheckout(
@@ -133,6 +138,14 @@ async function mpCreatePreapproval(
         // La API de MP usa unidades con decimales, no céntimos.
         transaction_amount: plan.amountCents / 100,
         currency_id: plan.currency,
+        // ═══ PUNTO REAL DEL DESCUENTO POR CRÉDITOS ═══
+        // Si hay meses de crédito, el cobro empieza en una fecha
+        // futura: la pasarela no cobra hasta entonces. Es el único
+        // sitio donde el crédito se vuelve dinero real; el cálculo
+        // de cuántos meses está en computeCreditedCheckout().
+        ...(input.startDate && input.startDate.getTime() > Date.now()
+          ? { start_date: input.startDate.toISOString() }
+          : {}),
       },
       back_url: `${backUrl}/suscripcion`,
     }),
